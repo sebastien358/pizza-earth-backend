@@ -5,9 +5,12 @@ namespace App\Controller\User;
 use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\Product;
+use App\Entity\SlotHold;
 use App\Enum\OrderStatus;
 use App\Services\MailerProvider;
 use App\Services\OrderService;
+use DateTimeImmutable;
+use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -62,6 +65,126 @@ class OrderController extends AbstractController
             $this->logger->error('Erreur de la récupération des commandes: ', [$e->getMessage()]);
             return $this->json(['erreur' => $e->getMessage()], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
+    }
+
+    #[Route('/orders/hold/slots', methods: ['POST'])]
+    public function hold(Request $request): Response
+    {
+        try {
+            $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
+
+            $tuUtc = new DateTimeZone('UTC');
+            $duration = 30;
+
+            $startAtUtc = (new DateTimeImmutable($data['startAt']))->setTimezone($tuUtc);
+            $endAtUtc = $startAtUtc->modify("+{$duration} minutes");
+
+            $this->entityManager->wrapInTransaction(function () use ($startAtUtc, $endAtUtc) {
+                $existing = $this->entityManager->getRepository(SlotHold::class)->findActiveHold(
+                    $startAtUtc,
+                    $endAtUtc
+                );
+
+                if ($existing) {
+                    throw new \RuntimeException('ALREADY_HELD');
+                }
+
+                $expirestAt = new DateTimeImmutable('+1 minutes', new DateTimeZone('UTC'));
+
+                $slotHold = new SlotHold();
+                $slotHold->setStartAt($startAtUtc);
+                $slotHold->setEndAt($endAtUtc);
+                $slotHold->setExpiresAt($expirestAt);
+
+                $this->entityManager->persist($slotHold);
+                $this->entityManager->flush();
+            });
+
+            return $this->json(['success' => true], Response::HTTP_CREATED);
+        } catch (\RuntimeException $e) {
+
+            if ($e->getMessage() === 'ALREADY_HELD') {
+                return $this->json([
+                    'type' => 'ALREADY_HELD',
+                    'message' => 'Créneau déjà réservé'
+                ], Response::HTTP_CONFLICT);
+            }
+
+            throw $e;
+        }
+    }
+
+    #[Route('/orders/slots', methods: ['GET'])]
+    public function slots(#[MapQueryParameter('date')] string $date = ""): Response
+    {
+        $this->entityManager->getRepository(SlotHold::class)->deleteExpired();
+
+        if (empty($date)) {
+            return $this->json([]);
+        }
+
+        $tzParis = new DateTimeZone('Europe/Paris');
+        $tzUtc = new DateTimeZone('UTC');
+
+        $nowParis = new DateTimeImmutable('now', $tzParis);
+
+        $selectedDate = new DateTimeImmutable($date, $tzParis);
+
+        $isToday = $selectedDate->format('Y-m-d') === $nowParis->format('Y-m-d');
+
+        $dayStartParis = new DateTimeImmutable("$date 11:30:00", $tzParis);
+        $dayEndParis = new DateTimeImmutable("$date 22:00:00", $tzParis);
+
+        $pauseStart = new DateTimeImmutable("$date 15:00:00", $tzParis);
+        $pauseEnd = new DateTimeImmutable("$date 18:00:00", $tzParis);
+
+        $orders = $this->entityManager->getRepository(Order::class)->findForSlotsDay(
+            $dayStartParis->setTimezone($tzUtc),
+            $dayEndParis->setTimezone($tzUtc)
+        );
+
+        $duration = 30;
+        $slots = [];
+
+        $holds = $this->entityManager->getRepository(SlotHold::class)->findActiveHoldsForDay(
+            $dayStartParis->setTimezone($tzUtc),
+            $dayEndParis->setTimezone($tzUtc)
+        );
+
+        for ($slotStartParis = $dayStartParis; $slotStartParis < $dayEndParis; $slotStartParis = $slotStartParis->modify('+ 30 minutes')) {
+
+            if ($isToday && $slotStartParis < $nowParis) continue;
+
+            if ($slotStartParis >= $pauseStart && $slotStartParis < $pauseEnd) continue;
+
+            $slotEndParis = $slotStartParis->modify("+{$duration} minutes");
+
+            if ($slotStartParis < $pauseEnd && $slotEndParis > $pauseStart) continue;
+
+            if ($slotEndParis > $dayEndParis) continue;
+
+            $slotStartUtc = $slotStartParis->setTimezone($tzUtc);
+            $slotEndUtc = $slotEndParis->setTimezone($tzUtc);
+
+            foreach ($holds as $hold) {
+                if ($slotStartUtc < $hold->getEndAt() && $slotEndUtc > $hold->getStartAt()) {
+                    continue 2;
+                }
+            }
+
+            foreach ($orders as $order) {
+                if ($slotStartUtc < $order->getEndAt() && $slotEndUtc > $order->getStartAt()) {
+                    continue 2;
+                }
+            }
+
+            $slots[] = [
+                'start' => $slotStartParis->format('c'),
+                'label' => $slotStartParis->format('H:i'),
+            ];
+        }
+
+        return $this->json($slots, Response::HTTP_OK);
     }
 
     #[Route('/orders/new', methods: ['POST'])]

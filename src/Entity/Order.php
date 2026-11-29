@@ -9,7 +9,6 @@ use Doctrine\ORM\Mapping as ORM;
 use Doctrine\ORM\Mapping\HasLifecycleCallbacks;
 use Symfony\Component\Serializer\Attribute\Groups;
 use App\Enum\OrderStatus;
-use App\Enum\DeliveryMode;
 
 #[ORM\Entity(repositoryClass: OrderRepository::class)]
 #[ORM\Table(name: '`order`')]
@@ -21,6 +20,14 @@ class Order
     #[ORM\Column]
     #[Groups(['orders', 'user', 'items'])]
     private ?int $id = null;
+
+    #[ORM\Column(type: 'datetime_immutable')]
+    #[Groups(['orders', 'user', 'items'])]
+     private ?\DateTimeImmutable $startAt = null;
+
+    #[ORM\Column(type: 'datetime_immutable')]
+    #[Groups(['orders', 'user', 'items'])]
+    private ?\DateTimeImmutable $endAt = null;
 
     #[ORM\Column(type: 'string', length: 100)]
     #[Groups(['orders', 'user', 'items'])]
@@ -67,6 +74,7 @@ class Order
     private ?float $total = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    #[Groups(['orders', 'user', 'items'])]
     private ?string $paymentIntentId = null;
 
     #[ORM\Column(type: 'datetime')]
@@ -98,6 +106,30 @@ class Order
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getStartAt(): ?\DateTimeImmutable
+    {
+        return $this->startAt;
+    }
+
+    public function setStartAt(\DateTimeImmutable $startAt): self
+    {
+        $this->startAt = $startAt;
+
+        return $this;
+    }
+
+    public function getEndAt(): ?\DateTimeImmutable
+    {
+        return $this->endAt;
+    }
+
+    public function setEndAt(\DateTimeImmutable $endAt): self
+    {
+        $this->endAt = $endAt;
+
+        return $this;
     }
 
     public function getName(): ?string

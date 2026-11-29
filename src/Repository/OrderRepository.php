@@ -17,6 +17,17 @@ class OrderRepository extends ServiceEntityRepository
         parent::__construct($registry, Order::class);
     }
 
+    public function findForSlotsDay($start, $end)
+    {
+        return $this->createQueryBuilder('o')
+            ->andWhere('o.startAt < :end')
+            ->andWhere('o.endAt > :start')
+            ->setParameter('start', $start)
+            ->setParameter('end', $end)
+            ->getQuery()
+            ->getResult();
+    }
+
     public function findAllUserOrders(User $user, int $current, int $limit)
     {
         return $this->createQueryBuilder('o')
