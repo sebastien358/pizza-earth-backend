@@ -89,7 +89,7 @@ class OrderController extends AbstractController
                     throw new \RuntimeException('ALREADY_HELD');
                 }
 
-                $expirestAt = new DateTimeImmutable('+1 minutes', new DateTimeZone('UTC'));
+                $expirestAt = new DateTimeImmutable('+10 minutes', new DateTimeZone('UTC'));
 
                 $slotHold = new SlotHold();
                 $slotHold->setStartAt($startAtUtc);
@@ -143,7 +143,6 @@ class OrderController extends AbstractController
             $dayEndParis->setTimezone($tzUtc)
         );
 
-        $duration = 30;
         $slots = [];
 
         $holds = $this->entityManager->getRepository(SlotHold::class)->findActiveHoldsForDay(
@@ -151,13 +150,13 @@ class OrderController extends AbstractController
             $dayEndParis->setTimezone($tzUtc)
         );
 
-        for ($slotStartParis = $dayStartParis; $slotStartParis < $dayEndParis; $slotStartParis = $slotStartParis->modify('+ 30 minutes')) {
+        for ($slotStartParis = $dayStartParis; $slotStartParis < $dayEndParis; $slotStartParis = $slotStartParis->modify('+30 minutes')) {
 
             if ($isToday && $slotStartParis < $nowParis) continue;
 
             if ($slotStartParis >= $pauseStart && $slotStartParis < $pauseEnd) continue;
 
-            $slotEndParis = $slotStartParis->modify("+{$duration} minutes");
+            $slotEndParis = $slotStartParis->modify("+30 minutes");
 
             if ($slotStartParis < $pauseEnd && $slotEndParis > $pauseStart) continue;
 
@@ -203,7 +202,12 @@ class OrderController extends AbstractController
 
             $order = new Order();
 
+            $startAt = new DateTimeImmutable($formData['startAt'] ?? 'now');
+            $endAt = $startAt->modify('+30 minutes');
+
             $order->setUser($user);
+            $order->setStartAt($startAt);
+            $order->setEndAt($endAt);
             $order->setName($formData['name'] ?? '');
             $order->setEmail($formData['email'] ?? '');
             $order->setPhone($formData['phone'] ?? '');
