@@ -86,6 +86,11 @@ class Order
     #[Groups(['orders', 'user', 'items'])]
     private ?User $user = null;
 
+    #[ORM\ManyToOne(targetEntity: Staff::class, inversedBy: 'orders')]
+    #[ORM\JoinColumn(nullable: true)]
+    #[Groups(['orders', 'user', 'items'])]
+    private ?Staff $staff = null;
+
     #[ORM\OneToMany(targetEntity: OrderItem::class, mappedBy: 'order', cascade: ['persist', 'remove'], orphanRemoval: true)]
     #[Groups(['orders', 'user', 'items'])]
     private Collection $orderItems;
@@ -295,6 +300,18 @@ class Order
     public function setUser(?User $user): self
     {
         $this->user = $user;
+
+        return $this;
+    }
+
+    public function getStaff(): ?Staff
+    {
+        return $this->staff;
+    }
+
+    public function setStaff(?Staff $staff): self
+    {
+        $this->staff = $staff;
 
         return $this;
     }

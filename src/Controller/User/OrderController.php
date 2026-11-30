@@ -6,6 +6,7 @@ use App\Entity\Order;
 use App\Entity\OrderItem;
 use App\Entity\Product;
 use App\Entity\SlotHold;
+use App\Entity\Staff;
 use App\Enum\OrderStatus;
 use App\Services\MailerProvider;
 use App\Services\OrderService;
@@ -73,16 +74,28 @@ class OrderController extends AbstractController
         try {
             $data = json_decode($request->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
+            $startAt = $data['startAt'] ?? null;
+            $staffId = $data['staffId'] ?? null;
+
+            if (!$startAt) {
+                return $this->json(['error' => 'Le créneau est introuvable'], Response::HTTP_NOT_FOUND);
+            }
+
+            $staff = $this->entityManager->getRepository(Staff::class)->find($staffId);
+            if (!$staff) {
+                return $this->json(['erreur' => 'Salarié introuvable'], Response::HTTP_NOT_FOUND);
+            }
+
             $tuUtc = new DateTimeZone('UTC');
-            $duration = 30;
 
             $startAtUtc = (new DateTimeImmutable($data['startAt']))->setTimezone($tuUtc);
-            $endAtUtc = $startAtUtc->modify("+{$duration} minutes");
+            $endAtUtc = $startAtUtc->modify("+30 minutes");
 
-            $this->entityManager->wrapInTransaction(function () use ($startAtUtc, $endAtUtc) {
+            $this->entityManager->wrapInTransaction(function () use ($startAtUtc, $endAtUtc, $staff) {
                 $existing = $this->entityManager->getRepository(SlotHold::class)->findActiveHold(
                     $startAtUtc,
-                    $endAtUtc
+                    $endAtUtc,
+                    $staff
                 );
 
                 if ($existing) {
@@ -95,6 +108,7 @@ class OrderController extends AbstractController
                 $slotHold->setStartAt($startAtUtc);
                 $slotHold->setEndAt($endAtUtc);
                 $slotHold->setExpiresAt($expirestAt);
+                $slotHold->setStaff($staff);
 
                 $this->entityManager->persist($slotHold);
                 $this->entityManager->flush();
@@ -115,12 +129,17 @@ class OrderController extends AbstractController
     }
 
     #[Route('/orders/slots', methods: ['GET'])]
-    public function slots(#[MapQueryParameter('date')] string $date = ""): Response
+    public function slots(#[MapQueryParameter('date')] string $date = "", #[MapQueryParameter('staffId')] int $staffId = 0): Response
     {
         $this->entityManager->getRepository(SlotHold::class)->deleteExpired();
 
-        if (empty($date)) {
+        if (empty($date) || empty($staffId)) {
             return $this->json([]);
+        }
+
+        $staff = $this->entityManager->getRepository(Staff::class)->find($staffId);
+        if (!$staff) {
+            return $this->json(['erreur' => 'Salarié introuvable'], Response::HTTP_NOT_FOUND);
         }
 
         $tzParis = new DateTimeZone('Europe/Paris');
@@ -147,7 +166,8 @@ class OrderController extends AbstractController
 
         $holds = $this->entityManager->getRepository(SlotHold::class)->findActiveHoldsForDay(
             $dayStartParis->setTimezone($tzUtc),
-            $dayEndParis->setTimezone($tzUtc)
+            $dayEndParis->setTimezone($tzUtc),
+            $staff
         );
 
         for ($slotStartParis = $dayStartParis; $slotStartParis < $dayEndParis; $slotStartParis = $slotStartParis->modify('+30 minutes')) {
