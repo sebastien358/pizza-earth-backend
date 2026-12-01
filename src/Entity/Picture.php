@@ -29,6 +29,11 @@ class Picture
     #[Groups(['picture'])]
     private ?Testimonial $testimonial = null;
 
+    #[ORM\ManyToOne(targetEntity: Staff::class, inversedBy: 'pictures')]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'CASCADE')]
+    #[Groups(['picture'])]
+    private ?Staff $staff = null;
+
     public function getId(): ?int
     {
         return $this->id;
@@ -66,6 +71,18 @@ class Picture
     public function setTestimonial(?Testimonial $testimonial): self
     {
         $this->testimonial = $testimonial;
+
+        return $this;
+    }
+
+    public function getStaff(): ?Staff
+    {
+        return $this->staff;
+    }
+
+    public function setStaff(?Staff $staff): self
+    {
+        $this->staff = $staff;
 
         return $this;
     }

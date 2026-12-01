@@ -13,6 +13,7 @@ use App\Services\OrderService;
 use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Event\RuntimeException;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\Form\FormInterface;
@@ -77,8 +78,8 @@ class OrderController extends AbstractController
             $startAt = $data['startAt'] ?? null;
             $staffId = $data['staffId'] ?? null;
 
-            if (!$startAt) {
-                return $this->json(['error' => 'Le créneau est introuvable'], Response::HTTP_NOT_FOUND);
+            if (empty($startAt)) {
+                return $this->json(['error' => 'Le créneau est introuvable'], Response::HTTP_BAD_REQUEST);
             }
 
             $staff = $this->entityManager->getRepository(Staff::class)->find($staffId);

@@ -42,6 +42,10 @@ class Staff
     #[Groups(['staffs', 'staff'])]
     private Collection $slotHolds;
 
+    #[ORM\OneToMany(targetEntity: Picture::class, mappedBy: 'staff', cascade: ['persist'], orphanRemoval: true)]
+    #[Groups(['staffs', 'staff'])]
+    private Collection $pictures;
+
     #[ORM\PrePersist]
     public function prePersist()
     {
@@ -151,6 +155,30 @@ class Staff
             $this->slotHolds[] = $slotHold;
             // il manque ça, poto
             $slotHold->setStaff($this);
+        }
+        return $this;
+    }
+
+    public function getPictures(): Collection
+    {
+        return $this->pictures;
+    }
+
+    public function addPicture(Picture $picture): self
+    {
+        if (!$this->pictures->contains($picture)) {
+            $this->pictures[] = $picture;
+            $picture->setStaff($this);
+        }
+        return $this;
+    }
+
+    public function removePicture(Picture $picture): self
+    {
+        if ($this->pictures->removeElement($picture)) {
+            if ($picture->getStaff() === $this) {
+                $picture->setStaff(null);
+            }
         }
         return $this;
     }
