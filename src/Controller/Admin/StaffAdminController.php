@@ -2,9 +2,11 @@
 
 namespace App\Controller\Admin;
 
+use App\Entity\Picture;
 use App\Entity\Staff;
 use App\Form\StaffType;
 use App\Services\StaffService;
+use App\Services\UploadFileService;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -19,17 +21,19 @@ class StaffAdminController extends AbstractController
     private LoggerInterface $logger;
     private EntityManagerInterface $entityManager;
     private StaffService $staffService;
+    private UploadFileService $uploadFileService;
 
     public function __construct(
-        LoggerInterface $logger, EntityManagerInterface $entityManager, StaffService $staffService
+        LoggerInterface $logger, EntityManagerInterface $entityManager, StaffService $staffService, UploadFileService $uploadFileService
     ) {
         $this->logger = $logger;
         $this->entityManager = $entityManager;
         $this->staffService = $staffService;
+        $this->uploadFileService = $uploadFileService;
     }
 
     #[Route('/staffs', methods: ['GET'])]
-    public function index(): Response
+    public function index(Request $request): Response
     {
         try {
             $user = $this->getUser();
@@ -37,7 +41,7 @@ class StaffAdminController extends AbstractController
                 return $this->json(['error' => 'User not found'], Response::HTTP_UNAUTHORIZED);
             }
             $staffs = $this->entityManager->getRepository(Staff::class)->findAll();
-            $dataStaffs = $this->staffService->staffDisplay($staffs);
+            $dataStaffs = $this->staffService->staffDisplay($request, $staffs);
             return $this->json($dataStaffs);
         } catch (\Throwable $th) {
             $this->logger->error('Erreur de la récupérations des salariés', [$th->getMessage()]);
@@ -119,6 +123,32 @@ class StaffAdminController extends AbstractController
             return $this->json(['message' => 'L\'image du salarié a été modifié'], Response::HTTP_CREATED);
         } catch (\Throwable $th) {
             $this->logger->error('Erreur de la modification de l\'image d\'un salarié', [$th->getMessage()]);
+            return $this->json(['error' => $th->getMessage()], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    #[Route('/staffs/{id}/image/delete', methods: ['DELETE'])]
+    public function delete(int $id): Response
+    {
+        try {
+            $user = $this->getUser();
+            if (!$user) {
+                return $this->json(['error' => 'User not found'], Response::HTTP_UNAUTHORIZED);
+            }
+
+            $staff = $this->entityManager->getRepository(Staff::class)->find($id);
+            if (!$staff) {
+                return $this->json(['error' => 'Staff not found'], Response::HTTP_NOT_FOUND);
+            }
+
+            $image = $staff->getPictures()->first();
+            $this->uploadFileService->deleteImage($image);
+
+            $this->entityManager->flush();
+
+            return $this->json(['message' => 'L\'image du salarié a supprimé'], Response::HTTP_OK);
+        } catch (\Throwable $th) {
+            $this->logger->error('Erreur de la suppression de l\'image d\'un salarié', [$th->getMessage()]);
             return $this->json(['error' => $th->getMessage()], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }

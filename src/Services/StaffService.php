@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Entity\Picture;
 use Doctrine\ORM\EntityManagerInterface;
-use PhpParser\Error;
 use Symfony\Component\Serializer\SerializerInterface;
 
 class StaffService
@@ -33,6 +32,15 @@ class StaffService
 
         if (is_array($staffs)) {
             $dataStaffs = $this->serializer->normalize($staffs, 'json', $elems);
+
+            foreach ($dataStaffs as &$data) {
+                if (isset($data['pictures'])) {
+                    foreach ($data['pictures'] as &$picture) {
+                        $picture['url'] = $urlFile . basename($picture['url']);
+                    }
+                }
+            }
+            unset($picture);
             return $dataStaffs;
         }
 
