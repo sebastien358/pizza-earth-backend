@@ -16,6 +16,26 @@ class StaffRepository extends ServiceEntityRepository
         parent::__construct($registry, Staff::class);
     }
 
+    // Pour ton front, pour ton Order, que les dispo :
+    public function findAvailableStaffs()
+    {
+        return $this->createQueryBuilder('staff')
+            ->where('staff.isAvailable = :isAvailable')
+            ->setParameter('isAvailable', true)
+            ->orderBy('staff.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    // Pour ton admin, tous les salariés :
+    public function findAllStaffs()
+    {
+        return $this->createQueryBuilder('staff')
+            ->orderBy('staff.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
 //    /**
 //     * @return Staff[] Returns an array of Staff objects
 //     */

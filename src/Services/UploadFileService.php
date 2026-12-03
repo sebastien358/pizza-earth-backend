@@ -23,7 +23,7 @@ class UploadFileService
         return $filename;
     }
 
-    public function deleteProduct($product, $image)
+    public function deleteImageElem($image)
     {
         if (!$image) return;
 
@@ -33,7 +33,7 @@ class UploadFileService
             unlink($filename);
         }
 
-        $this->entityManager->remove($product);
+        $this->entityManager->remove($image);
     }
 
     public function deleteImage($image)

@@ -142,6 +142,7 @@ class ProductAdminController extends AbstractController
 
             $form = $this->createForm(ProductType::class, $product);
             $data = $request->request->all();
+
             $form->submit($data, false);
 
             if (!$form->isSubmitted() && !$form->isValid()) {
@@ -177,8 +178,9 @@ class ProductAdminController extends AbstractController
             }
 
             $image = $product->getPictures()->first();
-            $this->uploadFileService->deleteProduct($product, $image);
+            $this->uploadFileService->deleteImage($image);
 
+            $this->entityManager->remove($product);
             $this->entityManager->flush();
 
             return $this->json(['Le produit a été supprimé'], Response::HTTP_OK);

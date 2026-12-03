@@ -63,7 +63,7 @@ class TestimonialController extends AbstractController
 
             $form = $this->createForm(TestimonialType::class, $testimonial);
             $data = $request->request->all();
-            $form->submit($data);
+            $form->submit($data, false);
 
             if (!$form->isSubmitted() || !$form->isValid()) {
                 $errors = $this->getErrorMessages($form);

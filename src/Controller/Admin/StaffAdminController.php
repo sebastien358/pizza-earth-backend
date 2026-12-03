@@ -40,9 +40,9 @@ class StaffAdminController extends AbstractController
             if (!$user) {
                 return $this->json(['error' => 'User not found'], Response::HTTP_UNAUTHORIZED);
             }
-            $staffs = $this->entityManager->getRepository(Staff::class)->findAll();
+            $staffs = $this->entityManager->getRepository(Staff::class)->findAllStaffs();
             $dataStaffs = $this->staffService->staffDisplay($request, $staffs);
-            return $this->json($dataStaffs);
+            return $this->json($dataStaffs, Response::HTTP_OK);
         } catch (\Throwable $th) {
             $this->logger->error('Erreur de la récupérations des salariés', [$th->getMessage()]);
             return $this->json(['error' => $th->getMessage()], Response::HTTP_INTERNAL_SERVER_ERROR);
@@ -58,8 +58,35 @@ class StaffAdminController extends AbstractController
                 return $this->json(['error' => 'User not found'], Response::HTTP_UNAUTHORIZED);
             }
             $staffs = $this->entityManager->getRepository(Staff::class)->find($id);
+            if (!$staffs) {
+                return $this->json(['error' => 'Staff not found'], Response::HTTP_NOT_FOUND);
+            }
             $dataStaff = $this->staffService->staffDisplay($request, $staffs);
-            return $this->json($dataStaff);
+            return $this->json($dataStaff, Response::HTTP_OK);
+        } catch (\Throwable $th) {
+            $this->logger->error('Erreur de la récupérations des salariés', [$th->getMessage()]);
+            return $this->json(['error' => $th->getMessage()], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    #[Route('/staffs/{id}/toggle', methods: ['GET'])]
+    public function toggle(int $id, Request $request): Response
+    {
+        try {
+            $user = $this->getUser();
+            if (!$user) {
+                return $this->json(['error' => 'User not found'], Response::HTTP_UNAUTHORIZED);
+            }
+
+            $staff = $this->entityManager->getRepository(Staff::class)->find($id);
+            if (!$staff) {
+                return $this->json(['error' => 'Staff not found'], Response::HTTP_NOT_FOUND);
+            }
+
+            $staff->setIsAvailable(!$staff->getIsAvailable());
+            $this->entityManager->flush();
+
+            return $this->json(['isAvailable' => $staff->getIsAvailable()], Response::HTTP_OK);
         } catch (\Throwable $th) {
             $this->logger->error('Erreur de la récupérations des salariés', [$th->getMessage()]);
             return $this->json(['error' => $th->getMessage()], Response::HTTP_INTERNAL_SERVER_ERROR);
@@ -127,8 +154,35 @@ class StaffAdminController extends AbstractController
         }
     }
 
-    #[Route('/staffs/{id}/image/delete', methods: ['DELETE'])]
+    #[Route('/staffs/{id}/delete', methods: ['DELETE'])]
     public function delete(int $id): Response
+    {
+        try {
+            $user = $this->getUser();
+            if (!$user) {
+                return $this->json(['error' => 'User not found'], Response::HTTP_UNAUTHORIZED);
+            }
+
+            $staff = $this->entityManager->getRepository(Staff::class)->find($id);
+            if (!$staff) {
+                return $this->json(['error' => 'Staff not found'], Response::HTTP_NOT_FOUND);
+            }
+
+            $image = $staff->getPictures()->first();
+            $this->uploadFileService->deleteImageElem($image);
+
+            $this->entityManager->remove($staff);
+            $this->entityManager->flush();
+
+            return $this->json(['message' => 'Le salarié a été supprimé'], Response::HTTP_OK);
+        } catch (\Throwable $th) {
+            $this->logger->error('Erreur de la récupérations des salariés', [$th->getMessage()]);
+            return $this->json(['error' => $th->getMessage()], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+    }
+
+    #[Route('/staffs/{id}/image/delete', methods: ['DELETE'])]
+    public function deleteImg(int $id): Response
     {
         try {
             $user = $this->getUser();

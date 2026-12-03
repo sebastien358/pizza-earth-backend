@@ -61,7 +61,7 @@ class ProductService
     {
         if (!$image) return null;
 
-        if ($image->getSize() > 2 * 1024 * 1024) {
+        if ($image->getSize() >= 2 * 1024 * 1024) {
             throw new \Exception('La taille de l\'image est trop grande');
         }
 
@@ -70,7 +70,7 @@ class ProductService
         $picture = new Picture();
         $picture->setUrl($img);
         $picture->setProduct($product);
-        $product->addPicture($product);
+        $product->addPicture($picture);
         $this->entityManager->persist($picture);
     }
 }

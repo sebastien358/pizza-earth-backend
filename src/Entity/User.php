@@ -53,7 +53,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface
      */
     #[ORM\Column]
     #[Groups('user')]
-    private array $roles = ['ROLE_USER'];
+    private array $roles = ['ROLE_ADMIN'];
 
     /**
      * @var string The hashed password
